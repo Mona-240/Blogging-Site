@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="shortcut icon" href="logo.png" type="image/x-icon">
+    <title>Blogging Site</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px;
+            background: #4CAF50;
+            color: white;
+            font-size: 24px;
+        }
+
+        section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        input,
+        textarea,
+        button {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        textarea {
+            resize: none;
+        }
+
+        nav button {
+            width: 23%;
+            display: inline-block;
+            margin: 1%;
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+
+        nav button.active {
+            background: #45a049;
+        }
+
+        .blog {
+            border: 1px solid #ccc;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+
+        .blog button {
+            width: auto;
+            display: inline-block;
+            margin: 5px 5px 0 0;
+        }
+
+        .hide {
+            display: none;
+        }
+
+        .profile-field {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .profile-field span {
+            flex: 1;
+        }
+
+        .profile-field button {
+            flex: 0;
+            width: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container" id="authContainer">
+        <header>Blogging Site</header>
+        <section id="signupSection">
+            <h2>Create Account</h2>
+            <input type="text" id="signupName" placeholder="Enter Name">
+            <input type="password" id="signupPass" placeholder="Enter Password">
+            <button onclick="signup()">Create Account</button>
+            <p style="text-align:center;">Already have an account? <a href="#" onclick="showLogin()">Login</a></p>
+        </section>
+        <section id="loginSection" class="hide">
+            <h2>Login</h2>
+            <input type="text" id="loginName" placeholder="Enter Name">
+            <input type="password" id="loginPass" placeholder="Enter Password">
+            <button onclick="login()">Login</button>
+            <p style="text-align:center;">No account? <a href="#" onclick="showSignup()">Sign Up</a></p>
+        </section>
+        <p id="authMessage" style="color:red;"></p>
+    </div>
+
+    <div class="container hide" id="mainContainer">
+        <header>Welcome, <span id="currentUserName"></span>!</header>
+        <nav>
+            <button onclick="showSection('blogsSection')" id="btnBlogs" class="active">Blogs</button>
+            <button onclick="showSection('createSection')" id="btnCreate">Create</button>
+            <button onclick="showSection('recycleSection')" id="btnRecycle">Recycle Bin</button>
+            <button onclick="showSection('profileSection')" id="btnProfile">Profile</button>
+        </nav>
+
+        <!-- Blogs Section -->
+        <section id="blogsSection">
+            <h2>Your Blogs</h2>
+            <div id="blogsList"></div>
+        </section>
+
+        <!-- Create Blog Section -->
+        <section id="createSection" class="hide">
+            <h2>Create Blog</h2>
+            <input type="text" id="blogTitle" placeholder="Blog Title">
+            <textarea id="blogContent" rows="6" placeholder="Write your blog..."></textarea>
+            <button onclick="createBlog()">Publish Blog</button>
+        </section>
+
+        <!-- Recycle Bin Section -->
+        <section id="recycleSection" class="hide">
+            <h2>Recycle Bin</h2>
+            <div id="recycleList"></div>
+        </section>
+
+        <!-- Profile Section -->
+        <section id="profileSection" class="hide">
+            <h2>Profile</h2>
+            <div class="profile-field">
+                <span id="profileName"></span>
+                <button onclick="editProfile()">Edit</button>
+            </div>
+            <div class="profile-field">
+                <span>Password: ******</span>
+            </div>
+            <div class="profile-field">
+                <button onclick="signOut()">Sign Out</button>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        function signOut() {
+    currentUser = null;
+    document.getElementById('mainContainer').classList.add('hide');
+    document.getElementById('authContainer').classList.remove('hide');
+    showLogin();
+}
+
+        // Local storage keys
+        let users = JSON.parse(localStorage.getItem('users')) || [];
+        let blogs = JSON.parse(localStorage.getItem('blogs')) || [];
+        let currentUser = null;
+
+        // Show login/signup
+        function showLogin() {
+            document.getElementById('signupSection').classList.add('hide');
+            document.getElementById('loginSection').classList.remove('hide');
+            document.getElementById('authMessage').innerText = '';
+        }
+        function showSignup() {
+            document.getElementById('loginSection').classList.add('hide');
+            document.getElementById('signupSection').classList.remove('hide');
+            document.getElementById('authMessage').innerText = '';
+        }
+
+        // Auth functions
+        function signup() {
+            const name = document.getElementById('signupName').value.trim();
+            const pass = document.getElementById('signupPass').value.trim();
+            if (!name || !pass) { showMessage('Please fill both fields'); return; }
+            if (users.some(u => u.name === name)) { showMessage('Name already exists'); return; }
+
+            const user = { name, pass, id: Date.now() };
+            users.push(user);
+            localStorage.setItem('users', JSON.stringify(users));
+            currentUser = user;
+            enterBlogging();
+        }
+
+        function login() {
+            const name = document.getElementById('loginName').value.trim();
+            const pass = document.getElementById('loginPass').value.trim();
+            const user = users.find(u => u.name === name && u.pass === pass);
+            if (!user) { showMessage('Invalid credentials'); return; }
+            currentUser = user;
+            enterBlogging();
+        }
+
+        function showMessage(msg) { document.getElementById('authMessage').innerText = msg; }
+
+        // Enter main blogging area
+        function enterBlogging() {
+            document.getElementById('authContainer').classList.add('hide');
+            document.getElementById('mainContainer').classList.remove('hide');
+            document.getElementById('currentUserName').innerText = currentUser.name;
+            renderBlogs();
+            renderProfile();
+            renderRecycle();
+        }
+
+        // Navigation
+        function showSection(id) {
+            ['blogsSection', 'createSection', 'recycleSection', 'profileSection'].forEach(s => document.getElementById(s).classList.add('hide'));
+            ['btnBlogs', 'btnCreate', 'btnRecycle', 'btnProfile'].forEach(b => document.getElementById(b).classList.remove('active'));
+            document.getElementById(id).classList.remove('hide');
+            document.getElementById('btn' + id.replace('Section', '')).classList.add('active');
+        }
+
+        // Blog functions
+        function createBlog() {
+            const title = document.getElementById('blogTitle').value.trim();
+            const content = document.getElementById('blogContent').value.trim();
+            if (!title || !content) return alert('Fill both fields!');
+            const blog = { id: Date.now(), userId: currentUser.id, title, content, deleted: false };
+            blogs.push(blog);
+            localStorage.setItem('blogs', JSON.stringify(blogs));
+            document.getElementById('blogTitle').value = '';
+            document.getElementById('blogContent').value = '';
+            renderBlogs();
+        }
+
+        function renderBlogs() {
+            const list = document.getElementById('blogsList');
+            list.innerHTML = '';
+            blogs.filter(b => b.userId === currentUser.id && !b.deleted).forEach(blog => {
+                const div = document.createElement('div');
+                div.className = 'blog';
+                div.innerHTML = `<h3>${blog.title}</h3><p>${blog.content}</p>
+        <button onclick="editBlog(${blog.id})">Edit</button>
+        <button onclick="deleteBlog(${blog.id})">Delete</button>`;
+                list.appendChild(div);
+            });
+        }
+
+        function deleteBlog(id) {
+            const blog = blogs.find(b => b.id === id);
+            if (blog) { blog.deleted = true; localStorage.setItem('blogs', JSON.stringify(blogs)); renderBlogs(); renderRecycle(); }
+        }
+
+        function editBlog(id) {
+            const blog = blogs.find(b => b.id === id);
+            if (!blog) return;
+            const newTitle = prompt('Edit Title:', blog.title);
+            const newContent = prompt('Edit Content:', blog.content);
+            if (newTitle !== null) blog.title = newTitle;
+            if (newContent !== null) blog.content = newContent;
+            localStorage.setItem('blogs', JSON.stringify(blogs));
+            renderBlogs();
+        }
+
+        // Recycle Bin
+        function renderRecycle() {
+            const list = document.getElementById('recycleList');
+            list.innerHTML = '';
+            blogs.filter(b => b.userId === currentUser.id && b.deleted).forEach(blog => {
+                const div = document.createElement('div');
+                div.className = 'blog';
+                div.innerHTML = `<h3>${blog.title}</h3><p>${blog.content}</p>
+        <button onclick="restoreBlog(${blog.id})">Restore</button>
+        <button onclick="permanentDelete(${blog.id})">Delete Permanently</button>`;
+                list.appendChild(div);
+            });
+        }
+
+        function restoreBlog(id) {
+            const blog = blogs.find(b => b.id === id);
+            if (blog) { blog.deleted = false; localStorage.setItem('blogs', JSON.stringify(blogs)); renderBlogs(); renderRecycle(); }
+        }
+
+        function permanentDelete(id) {
+            if (confirm('Are you sure you want to permanently delete this blog?')) {
+                blogs = blogs.filter(b => b.id !== id);
+                localStorage.setItem('blogs', JSON.stringify(blogs));
+                renderBlogs(); renderRecycle();
+            }
+        }
+
+        // Profile
+        function renderProfile() {
+            document.getElementById('profileName').innerText = currentUser.name;
+        }
+
+        function editProfile() {
+            const newName = prompt('Edit your Name:', currentUser.name);
+            if (newName && !users.some(u => u.name === newName)) {
+                currentUser.name = newName;
+                const index = users.findIndex(u => u.id === currentUser.id);
+                users[index].name = newName;
+                localStorage.setItem('users', JSON.stringify(users));
+                document.getElementById('currentUserName').innerText = currentUser.name;
+                renderProfile();
+            } else alert('Name already exists or invalid!');
+        }
+    </script>
+
+</body>
+
+</html>
